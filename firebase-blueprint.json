@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and preference flags for Kavach.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Account email address." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "themeMode": { "type": "string", "enum": ["system", "light", "dark"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "notifyFamilyInvites": { "type": "boolean" },
+        "notifyFamilyAlerts": { "type": "boolean" },
+        "notifyLearningReminders": { "type": "boolean" },
+        "notifyProductUpdates": { "type": "boolean" },
+        "consentSaveScanMetadata": { "type": "boolean" },
+        "consentCloudAiAnalysis": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "themeMode", "onboardingCompleted", "notifyFamilyInvites", "notifyFamilyAlerts", "notifyLearningReminders", "notifyProductUpdates", "consentSaveScanMetadata", "consentCloudAiAnalysis", "createdAt", "updatedAt"]
+    },
+    "ScanCheckMetadata": {
+      "title": "ScanCheckMetadata",
+      "description": "Privacy-conscious scan assessment metadata. Never stores raw message text or screenshots.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["STRONG_WARNING_SIGNS", "PAUSE_AND_VERIFY", "NO_OBVIOUS_WARNING_SIGNS", "NOT_ENOUGH_TO_ASSESS"] },
+        "detectedIndicatorTypes": { "type": "array", "description": "Bounded list of detected indicator keys (max 20)." },
+        "sourceType": { "type": "string", "enum": ["MESSAGE", "SCREENSHOT", "LINK", "CALL_SHIELD"] },
+        "language": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "analysisMode": { "type": "string", "enum": ["LOCAL", "LOCAL_AND_AI"] },
+        "title": { "type": "string", "description": "Optional non-sensitive label provided by user." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["category", "detectedIndicatorTypes", "sourceType", "language", "analysisMode", "createdAt"]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "User-configured trusted person for emergency guidance or optional alert sharing.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "relationship": { "type": "string" },
+        "contactInfo": { "type": "string" },
+        "shareEmergencyAlerts": { "type": "boolean" },
+        "shareScamWarnings": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "shareEmergencyAlerts", "shareScamWarnings", "createdAt", "updatedAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Human Firewall Academy module completion state.",
+      "type": "object",
+      "properties": {
+        "moduleId": { "type": "string" },
+        "completionStatus": { "type": "string", "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
+        "progress": { "type": "integer" },
+        "quizScore": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moduleId", "completionStatus", "progress", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Detailed consent, theme, language, and notification settings record.",
+      "type": "object",
+      "properties": {
+        "language": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "theme": { "type": "string", "enum": ["system", "light", "dark"] },
+        "notifyFamilyInvites": { "type": "boolean" },
+        "notifyFamilyAlerts": { "type": "boolean" },
+        "notifyLearningReminders": { "type": "boolean" },
+        "notifyProductUpdates": { "type": "boolean" },
+        "consentSaveMetadata": { "type": "boolean" },
+        "consentAiExplainer": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["language", "theme", "notifyFamilyInvites", "notifyFamilyAlerts", "notifyLearningReminders", "notifyProductUpdates", "consentSaveMetadata", "consentAiExplainer", "updatedAt"]
+    },
+    "NotificationToken": {
+      "title": "NotificationToken",
+      "description": "Optional FCM token record.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string" },
+        "platform": { "type": "string", "enum": ["android"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "platform", "updatedAt"]
+    },
+    "FamilyCircle": {
+      "title": "FamilyCircle",
+      "description": "Consent-based family safety group.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "memberUids": { "type": "array", "description": "Bounded list of active member UIDs (max 12)." },
+        "adminUids": { "type": "array", "description": "Bounded list of admin UIDs (max 4)." },
+        "lastAcceptedInvitationId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdBy", "memberUids", "adminUids", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Individual membership record and per-member sharing consent.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "MEMBER"] },
+        "membershipStatus": { "type": "string", "enum": ["ACTIVE", "LEFT", "REMOVED"] },
+        "shareAlertsEnabled": { "type": "boolean" },
+        "shareEmergencyStatus": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "membershipStatus", "shareAlertsEnabled", "shareEmergencyStatus", "joinedAt", "updatedAt"]
+    },
+    "FamilyInvitation": {
+      "title": "FamilyInvitation",
+      "description": "Verified invitation to join a Family Circle.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "familyName": { "type": "string" },
+        "invitedByUid": { "type": "string" },
+        "invitedByName": { "type": "string" },
+        "inviteeEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED", "REVOKED"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "familyName", "invitedByUid", "invitedByName", "inviteeEmail", "status", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "FamilyAlert": {
+      "title": "FamilyAlert",
+      "description": "Explicitly user-approved safety alert shared with consenting family circle.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["STRONG_WARNING_SIGNS", "PAUSE_AND_VERIFY", "CALL_SHIELD_WARNING", "EMERGENCY_HELP"] },
+        "summary": { "type": "string" },
+        "visibleToUids": { "type": "array", "description": "Denormalized member UIDs allowed to read this alert (max 12)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "authorUid", "authorName", "category", "summary", "visibleToUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's private profile."
+    },
+    "/users/{userId}/checks/{checkId}": {
+      "schema": { "$ref": "#/entities/ScanCheckMetadata" },
+      "description": "Privacy-conscious scan activity metadata."
+    },
+    "/users/{userId}/trustedContacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "User's private trusted contacts."
+    },
+    "/users/{userId}/learningProgress/{moduleId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "Human Firewall Academy module progress."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User settings and consent preferences."
+    },
+    "/users/{userId}/notificationTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/NotificationToken" },
+      "description": "Device FCM notification registration tokens."
+    },
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/FamilyCircle" },
+      "description": "Consent-based family safety circles."
+    },
+    "/families/{familyId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family circle membership and individual sharing consent."
+    },
+    "/families/{familyId}/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/FamilyInvitation" },
+      "description": "Consent-verified family invitations."
+    },
+    "/families/{familyId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/FamilyAlert" },
+      "description": "User-authorized family safety alerts."
+    }
+  }
+}

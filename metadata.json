@@ -1,0 +1,6 @@
+{
+  "name": "Kavach",
+  "description": "Kavach — Family Scam Shield. Native Android digital safety app featuring deterministic scam detection, Gemini AI scam explanations via Firebase AI Logic, on-device screenshot OCR, URL inspection, manual Call Shield, consent-based Family Circle, Human Firewall Academy, and Emergency Response Centre.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

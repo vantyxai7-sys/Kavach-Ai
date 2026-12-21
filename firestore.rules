@@ -1,0 +1,608 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'hi', 'mr'];
+    }
+
+    function isValidTheme(theme) {
+      return theme is string && theme in ['system', 'light', 'dark'];
+    }
+
+    function isValidAssessmentCategory(cat) {
+      return cat is string && cat in [
+        'STRONG_WARNING_SIGNS',
+        'PAUSE_AND_VERIFY',
+        'NO_OBVIOUS_WARNING_SIGNS',
+        'NOT_ENOUGH_TO_ASSESS'
+      ];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/families/$(familyId))
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberUids;
+    }
+
+    function isFamilyAdmin(familyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/families/$(familyId))
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.adminUids;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Helpers (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'preferredLanguage', 'themeMode',
+          'onboardingCompleted', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+          'notifyLearningReminders', 'notifyProductUpdates',
+          'consentSaveScanMetadata', 'consentCloudAiAnalysis',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'preferredLanguage', 'themeMode',
+          'onboardingCompleted', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+          'notifyLearningReminders', 'notifyProductUpdates',
+          'consentSaveScanMetadata', 'consentCloudAiAnalysis',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160))
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && isValidLanguage(data.preferredLanguage)
+        && isValidTheme(data.themeMode)
+        && data.onboardingCompleted is bool
+        && data.notifyFamilyInvites is bool
+        && data.notifyFamilyAlerts is bool
+        && data.notifyLearningReminders is bool
+        && data.notifyProductUpdates is bool
+        && data.consentSaveScanMetadata is bool
+        && data.consentCloudAiAnalysis is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScanCheck(data) {
+      return data.keys().hasAll([
+          'category', 'detectedIndicatorTypes', 'sourceType', 'language', 'analysisMode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'detectedIndicatorTypes', 'sourceType', 'language', 'analysisMode', 'title', 'createdAt'
+        ])
+        && isValidAssessmentCategory(data.category)
+        && data.detectedIndicatorTypes is list
+        && data.detectedIndicatorTypes.size() <= 20
+        && (data.detectedIndicatorTypes.size() == 0 || data.detectedIndicatorTypes[0] is string)
+        && data.sourceType is string && data.sourceType in ['MESSAGE', 'SCREENSHOT', 'LINK', 'CALL_SHIELD']
+        && isValidLanguage(data.language)
+        && data.analysisMode is string && data.analysisMode in ['LOCAL', 'LOCAL_AND_AI']
+        && (!('title' in data) || data.title == null || (data.title is string && data.title.size() <= 120))
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTrustedContact(data) {
+      return data.keys().hasAll([
+          'displayName', 'shareEmergencyAlerts', 'shareScamWarnings', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayName', 'relationship', 'contactInfo', 'shareEmergencyAlerts', 'shareScamWarnings', 'createdAt', 'updatedAt'
+        ])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('relationship' in data) || data.relationship == null || (data.relationship is string && data.relationship.size() <= 40))
+        && (!('contactInfo' in data) || data.contactInfo == null || (data.contactInfo is string && data.contactInfo.size() <= 100))
+        && data.shareEmergencyAlerts is bool
+        && data.shareScamWarnings is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLearningProgress(data, moduleId) {
+      return data.keys().hasAll(['moduleId', 'completionStatus', 'progress', 'updatedAt'])
+        && data.keys().hasOnly(['moduleId', 'completionStatus', 'progress', 'quizScore', 'completedAt', 'updatedAt'])
+        && data.moduleId is string && data.moduleId == moduleId && data.moduleId.size() <= 60
+        && data.completionStatus is string && data.completionStatus in ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && (!('quizScore' in data) || data.quizScore == null || (data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100))
+        && (!('completedAt' in data) || data.completedAt == null || isValidTimestamp(data.completedAt))
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll([
+          'language', 'theme', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+          'notifyLearningReminders', 'notifyProductUpdates',
+          'consentSaveMetadata', 'consentAiExplainer', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'language', 'theme', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+          'notifyLearningReminders', 'notifyProductUpdates',
+          'consentSaveMetadata', 'consentAiExplainer', 'updatedAt'
+        ])
+        && isValidLanguage(data.language)
+        && isValidTheme(data.theme)
+        && data.notifyFamilyInvites is bool
+        && data.notifyFamilyAlerts is bool
+        && data.notifyLearningReminders is bool
+        && data.notifyProductUpdates is bool
+        && data.consentSaveMetadata is bool
+        && data.consentAiExplainer is bool
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotificationToken(data) {
+      return data.keys().hasAll(['token', 'platform', 'updatedAt'])
+        && data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && data.token is string && data.token.size() >= 10 && data.token.size() <= 400
+        && data.platform is string && data.platform == 'android'
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll(['name', 'createdBy', 'memberUids', 'adminUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'createdBy', 'memberUids', 'adminUids', 'lastAcceptedInvitationId', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12
+        && data.memberUids[0] is string
+        && data.adminUids is list && data.adminUids.size() >= 1 && data.adminUids.size() <= 4
+        && data.adminUids[0] is string
+        && (!('lastAcceptedInvitationId' in data) || data.lastAcceptedInvitationId == null || isValidId(data.lastAcceptedInvitationId))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyMember(data, memberUid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'membershipStatus',
+          'shareAlertsEnabled', 'shareEmergencyStatus', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'membershipStatus',
+          'shareAlertsEnabled', 'shareEmergencyStatus', 'joinedAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == memberUid && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role is string && data.role in ['ADMIN', 'MEMBER']
+        && data.membershipStatus is string && data.membershipStatus in ['ACTIVE', 'LEFT', 'REMOVED']
+        && data.shareAlertsEnabled is bool
+        && data.shareEmergencyStatus is bool
+        && isValidTimestamp(data.joinedAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyInvitation(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'familyName', 'invitedByUid', 'invitedByName',
+          'inviteeEmail', 'status', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'familyName', 'invitedByUid', 'invitedByName',
+          'inviteeEmail', 'status', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && data.familyId.size() <= 128
+        && data.familyName is string && data.familyName.size() >= 2 && data.familyName.size() <= 60
+        && data.invitedByUid is string && data.invitedByUid.size() >= 1 && data.invitedByUid.size() <= 128
+        && data.invitedByName is string && data.invitedByName.size() >= 1 && data.invitedByName.size() <= 80
+        && data.inviteeEmail is string && data.inviteeEmail.size() >= 5 && data.inviteeEmail.size() <= 160
+        && data.status is string && data.status in ['PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED']
+        && data.expiresAt is timestamp
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyAlert(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'authorUid', 'authorName', 'category', 'summary', 'visibleToUids', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'authorUid', 'authorName', 'category', 'summary', 'visibleToUids', 'createdAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && data.familyId.size() <= 128
+        && data.authorUid is string && data.authorUid == request.auth.uid && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.category is string && data.category in [
+          'STRONG_WARNING_SIGNS', 'PAUSE_AND_VERIFY', 'CALL_SHIELD_WARNING', 'EMERGENCY_HELP'
+        ]
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 280
+        && data.visibleToUids is list && data.visibleToUids.size() >= 1 && data.visibleToUids.size() <= 12
+        && request.auth.uid in data.visibleToUids
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // Private User Collections: /users/{userId}/...
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false; // Never permit listing user profiles (PII isolation)
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'preferredLanguage', 'themeMode',
+          'onboardingCompleted', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+          'notifyLearningReminders', 'notifyProductUpdates',
+          'consentSaveScanMetadata', 'consentCloudAiAnalysis', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Privacy-conscious scan metadata
+      match /checks/{checkId} {
+        allow get: if isOwner(userId) && isValidId(checkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(checkId)
+          && isValidScanCheck(incoming());
+
+        allow update: if isOwner(userId)
+          && isValidId(checkId)
+          && isValidScanCheck(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title']);
+
+        allow delete: if isOwner(userId) && isValidId(checkId);
+      }
+
+      // Trusted contacts
+      match /trustedContacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(contactId)
+          && isValidTrustedContact(incoming());
+
+        allow update: if isOwner(userId)
+          && isValidId(contactId)
+          && isValidTrustedContact(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'relationship', 'contactInfo',
+            'shareEmergencyAlerts', 'shareScamWarnings', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      // Human Firewall Academy progress
+      match /learningProgress/{moduleId} {
+        allow get: if isOwner(userId) && isValidId(moduleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(moduleId)
+          && isValidLearningProgress(incoming(), moduleId);
+
+        allow update: if isOwner(userId)
+          && isValidId(moduleId)
+          && isValidLearningProgress(incoming(), moduleId)
+          && incoming().moduleId == existing().moduleId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completionStatus', 'progress', 'quizScore', 'completedAt', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(moduleId);
+      }
+
+      // User settings & consent
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(settingsId)
+          && isValidUserSettings(incoming());
+
+        allow update: if isOwner(userId)
+          && isValidId(settingsId)
+          && isValidUserSettings(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'language', 'theme', 'notifyFamilyInvites', 'notifyFamilyAlerts',
+            'notifyLearningReminders', 'notifyProductUpdates',
+            'consentSaveMetadata', 'consentAiExplainer', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(settingsId);
+      }
+
+      // Notification tokens
+      match /notificationTokens/{tokenId} {
+        allow get: if isOwner(userId) && isValidId(tokenId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(tokenId)
+          && isValidNotificationToken(incoming());
+
+        allow update: if isOwner(userId)
+          && isValidId(tokenId)
+          && isValidNotificationToken(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['token', 'platform', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(tokenId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Consent-Based Family Circle: /families/{familyId}/...
+    // -------------------------------------------------------------------------
+    match /families/{familyId} {
+      allow get: if isSignedIn()
+        && isValidId(familyId)
+        && request.auth.uid in existing().memberUids;
+
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn()
+        && isValidId(familyId)
+        && isValidFamily(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().memberUids == [request.auth.uid]
+        && incoming().adminUids == [request.auth.uid]
+        && !('lastAcceptedInvitationId' in incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(familyId)
+        && isValidFamily(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Admin renames family
+          (
+            request.auth.uid in existing().adminUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          )
+          ||
+          // Action 2: Admin removes a non-admin member
+          (
+            request.auth.uid in existing().adminUids
+            && incoming().adminUids == existing().adminUids
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().memberUids.hasOnly(existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          )
+          ||
+          // Action 3: Member voluntarily leaves family
+          (
+            request.auth.uid in existing().memberUids
+            && !(request.auth.uid in existing().adminUids)
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().memberUids.hasOnly(existing().memberUids)
+            && incoming().adminUids == existing().adminUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          )
+          ||
+          // Action 4: Invited user accepts a valid PENDING invitation atomically
+          (
+            hasVerifiedEmail()
+            && !(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && existing().memberUids.hasOnly(incoming().memberUids)
+            && incoming().adminUids == existing().adminUids
+            && 'lastAcceptedInvitationId' in incoming()
+            && isValidId(incoming().lastAcceptedInvitationId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'lastAcceptedInvitationId', 'updatedAt'])
+            && exists(/databases/$(database)/documents/families/$(familyId)/invitations/$(incoming().lastAcceptedInvitationId))
+            && get(/databases/$(database)/documents/families/$(familyId)/invitations/$(incoming().lastAcceptedInvitationId)).data.status == 'PENDING'
+            && get(/databases/$(database)/documents/families/$(familyId)/invitations/$(incoming().lastAcceptedInvitationId)).data.inviteeEmail == request.auth.token.email.lower()
+            && get(/databases/$(database)/documents/families/$(familyId)/invitations/$(incoming().lastAcceptedInvitationId)).data.expiresAt > request.time
+            && getAfter(/databases/$(database)/documents/families/$(familyId)/invitations/$(incoming().lastAcceptedInvitationId)).data.status == 'ACCEPTED'
+            && existsAfter(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(familyId)
+        && request.auth.uid in existing().adminUids
+        && existing().createdBy == request.auth.uid;
+
+      // Family Members
+      match /members/{memberUid} {
+        allow get: if isSignedIn()
+          && isValidId(memberUid)
+          && (request.auth.uid == memberUid || isFamilyMember(familyId));
+
+        // Zero get() in allow list: members fetch own record via list or peers via individual get() using family.memberUids
+        allow list: if isSignedIn() && existing().uid == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(memberUid)
+          && memberUid == request.auth.uid
+          && isValidFamilyMember(incoming(), memberUid)
+          && incoming().membershipStatus == 'ACTIVE'
+          && (
+            // Creator creating their own ADMIN member record alongside family creation
+            (
+              incoming().role == 'ADMIN'
+              && existsAfter(/databases/$(database)/documents/families/$(familyId))
+              && getAfter(/databases/$(database)/documents/families/$(familyId)).data.createdBy == request.auth.uid
+            )
+            ||
+            // Invited member creating their own MEMBER record (never ADMIN!) during invitation acceptance
+            (
+              incoming().role == 'MEMBER'
+              && existsAfter(/databases/$(database)/documents/families/$(familyId))
+              && request.auth.uid in getAfter(/databases/$(database)/documents/families/$(familyId)).data.memberUids
+            )
+          );
+
+        allow update: if isSignedIn()
+          && isValidId(memberUid)
+          && isValidFamilyMember(incoming(), memberUid)
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().role == existing().role // Nobody can escalate or change role via client
+          && (
+            // Action 1: Member updates ONLY their own sharing consent / display name
+            (
+              request.auth.uid == memberUid
+              && existing().membershipStatus == 'ACTIVE'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'shareAlertsEnabled', 'shareEmergencyStatus', 'updatedAt'
+              ])
+            )
+            ||
+            // Action 2: Member leaves voluntarily
+            (
+              request.auth.uid == memberUid
+              && existing().membershipStatus == 'ACTIVE'
+              && incoming().membershipStatus == 'LEFT'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['membershipStatus', 'updatedAt'])
+            )
+            ||
+            // Action 3: Admin marks a non-admin member as REMOVED (cannot alter their sharing permissions!)
+            (
+              isFamilyAdmin(familyId)
+              && memberUid != request.auth.uid
+              && existing().role == 'MEMBER'
+              && existing().membershipStatus == 'ACTIVE'
+              && incoming().membershipStatus == 'REMOVED'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['membershipStatus', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn()
+          && isValidId(memberUid)
+          && (request.auth.uid == memberUid || isFamilyAdmin(familyId));
+      }
+
+      // Family Invitations
+      match /invitations/{invitationId} {
+        allow get: if isSignedIn()
+          && isValidId(invitationId)
+          && (
+            isFamilyAdmin(familyId)
+            || (hasVerifiedEmail() && existing().inviteeEmail == request.auth.token.email.lower())
+          );
+
+        // Zero get() in allow list: inviter lists sent invitations; invitee lists own invitations
+        allow list: if isSignedIn() && (
+          existing().invitedByUid == request.auth.uid
+          || (hasVerifiedEmail() && existing().inviteeEmail == request.auth.token.email.lower())
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(invitationId)
+          && isValidFamilyInvitation(incoming(), familyId)
+          && isFamilyAdmin(familyId)
+          && incoming().invitedByUid == request.auth.uid
+          && incoming().status == 'PENDING'
+          && incoming().expiresAt > request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(invitationId)
+          && isValidFamilyInvitation(incoming(), familyId)
+          // Terminal state lock: only PENDING invitations can transition
+          && existing().status == 'PENDING'
+          && incoming().familyId == existing().familyId
+          && incoming().familyName == existing().familyName
+          && incoming().invitedByUid == existing().invitedByUid
+          && incoming().invitedByName == existing().invitedByName
+          && incoming().inviteeEmail == existing().inviteeEmail
+          && incoming().expiresAt == existing().expiresAt
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && (
+            // Action 1: Invitee accepts or declines before expiry
+            (
+              hasVerifiedEmail()
+              && existing().inviteeEmail == request.auth.token.email.lower()
+              && existing().expiresAt > request.time
+              && incoming().status in ['ACCEPTED', 'DECLINED']
+            )
+            ||
+            // Action 2: Family admin revokes invitation
+            (
+              isFamilyAdmin(familyId)
+              && incoming().status == 'REVOKED'
+            )
+          );
+
+        allow delete: if isSignedIn()
+          && isValidId(invitationId)
+          && isFamilyAdmin(familyId);
+      }
+
+      // User-Authorized Family Alerts
+      match /alerts/{alertId} {
+        allow get: if isSignedIn()
+          && isValidId(alertId)
+          && request.auth.uid in existing().visibleToUids;
+
+        // Zero get() in allow list: denormalized visibleToUids
+        allow list: if isSignedIn()
+          && request.auth.uid in existing().visibleToUids;
+
+        allow create: if isSignedIn()
+          && isValidId(alertId)
+          && isValidFamilyAlert(incoming(), familyId)
+          && isFamilyMember(familyId)
+          && exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.membershipStatus == 'ACTIVE'
+          && get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.shareAlertsEnabled == true
+          && incoming().visibleToUids.hasOnly(get(/databases/$(database)/documents/families/$(familyId)).data.memberUids);
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(alertId)
+          && (existing().authorUid == request.auth.uid || isFamilyAdmin(familyId));
+      }
+    }
+  }
+}
