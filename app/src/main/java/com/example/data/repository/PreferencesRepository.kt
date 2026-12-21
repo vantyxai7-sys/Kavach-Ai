@@ -27,7 +27,8 @@ data class LocalAppPreferences(
     val notifyLearningReminders: Boolean = false,
     val notifyProductUpdates: Boolean = false,
     val localCompletedModuleIds: Set<String> = emptySet(),
-    val simpleModeEnabled: Boolean = false
+    val simpleModeEnabled: Boolean = false,
+    val customPanicPhrase: String = ""
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -45,6 +46,7 @@ class PreferencesRepository(private val context: Context) {
         val NOTIFY_UPDATES = booleanPreferencesKey("notify_updates")
         val LOCAL_COMPLETED_MODULES = stringSetPreferencesKey("local_completed_modules")
         val SIMPLE_MODE = booleanPreferencesKey("simple_mode_enabled")
+        val CUSTOM_PANIC_PHRASE = stringPreferencesKey("custom_panic_phrase")
     }
 
     val preferencesFlow: Flow<LocalAppPreferences> = context.kavachDataStore.data.map { prefs ->
@@ -60,7 +62,8 @@ class PreferencesRepository(private val context: Context) {
             notifyLearningReminders = prefs[Keys.NOTIFY_LEARNING] ?: false,
             notifyProductUpdates = prefs[Keys.NOTIFY_UPDATES] ?: false,
             localCompletedModuleIds = prefs[Keys.LOCAL_COMPLETED_MODULES] ?: emptySet(),
-            simpleModeEnabled = prefs[Keys.SIMPLE_MODE] ?: false
+            simpleModeEnabled = prefs[Keys.SIMPLE_MODE] ?: false,
+            customPanicPhrase = prefs[Keys.CUSTOM_PANIC_PHRASE] ?: ""
         )
     }
 
@@ -110,6 +113,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setSimpleMode(enabled: Boolean) {
         context.kavachDataStore.edit { it[Keys.SIMPLE_MODE] = enabled }
+    }
+
+    suspend fun setCustomPanicPhrase(phrase: String) {
+        context.kavachDataStore.edit { it[Keys.CUSTOM_PANIC_PHRASE] = phrase.trim().take(120) }
     }
 
     suspend fun clearAllLocal() {

@@ -650,7 +650,11 @@ private fun KavachAppShell(
                                         onAnswer = scannerVm::answerCallShieldQuestion,
                                         onReset = scannerVm::resetCallShield,
                                         onOpenEmergency = { navController.navigate(KavachRoutes.EMERGENCY_CENTRE) },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        language = prefs.language,
+                                        customPanicPhrase = prefs.customPanicPhrase,
+                                        onSaveCustomPanicPhrase = sessionVm::setCustomPanicPhrase,
+                                        onOpenEmergencyVoice = { navController.navigate(KavachRoutes.EMERGENCY_VOICE) }
                                     )
                                 }
 

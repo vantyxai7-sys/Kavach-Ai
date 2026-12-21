@@ -163,6 +163,17 @@ class AppSessionViewModel(
         }
     }
 
+    fun setCustomPanicPhrase(phrase: String) {
+        viewModelScope.launch {
+            preferencesRepository.setCustomPanicPhrase(phrase)
+            _statusBanner.value = if (phrase.isBlank()) {
+                "Custom panic phrase cleared. Built-in phrases remain active."
+            } else {
+                "Custom panic phrase saved."
+            }
+        }
+    }
+
     fun completeOnboarding() {
         viewModelScope.launch {
             preferencesRepository.setOnboardingCompleted(true)

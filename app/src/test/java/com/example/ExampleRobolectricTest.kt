@@ -142,11 +142,54 @@ class ExampleRobolectricTest {
             }
         }
 
-        composeRule.onNodeWithTag("call_q_q1_yes").performScrollTo().performClick()
+        composeRule.onNodeWithTag("call_shield_screen")
+            .performScrollToNode(hasTestTag("call_q_q1_yes"))
+        composeRule.onNodeWithTag("call_q_q1_yes").performClick()
+        composeRule.onNodeWithTag("call_shield_screen")
+            .performScrollToNode(hasTestTag("call_shield_result_banner"))
         composeRule.onNodeWithText("PAUSE AND VERIFY", substring = true).assertIsDisplayed()
 
-        composeRule.onNodeWithTag("call_q_q2_yes").performScrollTo().performClick()
+        composeRule.onNodeWithTag("call_shield_screen")
+            .performScrollToNode(hasTestTag("call_q_q2_yes"))
+        composeRule.onNodeWithTag("call_q_q2_yes").performClick()
+        composeRule.onNodeWithTag("call_shield_screen")
+            .performScrollToNode(hasTestTag("call_shield_result_banner"))
         composeRule.onNodeWithText("STRONG WARNING SIGNS", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun callShield_panicCardRendersAndSavesCustomSafePhrase() {
+        var savedPhrase = ""
+        composeRule.setContent {
+            CompositionLocalProvider(LocalKavachStrings provides EnglishKavachStrings) {
+                KavachTheme(darkTheme = false) {
+                    CallShieldScreen(
+                        questions = emptyList(),
+                        answers = emptyMap(),
+                        category = AssessmentCategory.NOT_ENOUGH_TO_ASSESS,
+                        onAnswer = { _, _ -> },
+                        onReset = {},
+                        onOpenEmergency = {},
+                        onBack = {},
+                        language = AppLanguage.ENGLISH,
+                        customPanicPhrase = savedPhrase,
+                        onSaveCustomPanicPhrase = { savedPhrase = it }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("call_shield_panic_listen_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("call_shield_custom_phrase_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("call_shield_custom_phrase_input").performScrollTo().performTextInput("blue lotus")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("call_shield_save_phrase_btn").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("blue lotus", savedPhrase)
     }
 
     @Test

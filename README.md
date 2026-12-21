@@ -31,7 +31,7 @@
 - **Consent-Gated Gemini AI Explainer:** Optional plain-language explanation powered by **Gemini via Firebase AI Logic + App Check** (`gemini-4-carbon` with `ThinkingLevel.HIGH` and automatic transient failover to `gemini-3.5-flash-lite` with `ThinkingLevel.MINIMAL`). Explicitly asks for user consent before sending text, sanitizes output, and never downgrades `STRONG_WARNING_SIGNS` to `NO_OBVIOUS_WARNING_SIGNS`.
 - **Screenshot Intelligence (On-Device OCR):** Uses Android's zero-permission Photo Picker or incoming `image/*` Share Sheet intents with **ML Kit Text Recognition** (Latin & Devanagari), including memory-safe bitmap downsampling (max 1600px) and EXIF rotation handling.
 - **Digital Trust Scanner:** Structural URL inspection without opening or fetching target pages—checks non-HTTPS, raw IP addresses, URL shorteners, obfuscated characters/punycode, suspicious subdomains/TLDs, `.apk` download links, domain-boundary brand impersonation (avoiding false positives like `thisbigstore.com` or `orbit.com`), and **`upi://pay` payment intent links**.
-- **Manual Call Shield:** Calm 6-question checklist for suspicious or high-pressure phone calls. Never monitors calls or records call audio.
+- **Manual Call Shield & Voice Panic Phrase Detection:** Calm 6-question checklist for suspicious or high-pressure phone calls, plus **foreground-only, user-initiated** voice panic phrase detection (built-in English/Hinglish/Hindi/Marathi triggers and custom discreet safe phrases). Stops immediately on match, Stop tap, or leaving the screen; never runs silently in the background or records/saves audio.
 
 ### Emergency Help & Family Protection
 - **Emergency Response Centre:** Direct access to India's **1930** National Cyber Crime Helpline (confirmation dialog before opening the dialer via `ACTION_DIAL`) and `https://cybercrime.gov.in/`.
@@ -126,7 +126,7 @@ Kavach declares only the permissions strictly needed for its user-initiated feat
 | --- | --- | --- |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Normal (install-time) | Firebase Auth, Firestore sync, validated connectivity checks, optional Gemini AI explanations |
 | `POST_NOTIFICATIONS` | Runtime (Android 13+, optional) | Notification preferences and reminders |
-| `RECORD_AUDIO` | Runtime (optional) | Requested **only** when tapping the microphone button in **Emergency Voice Assistant**. Full typing fallback is always available; Kavach never stores or uploads audio recordings. |
+| `RECORD_AUDIO` | Runtime (optional) | Requested **only** when explicitly tapping the microphone button in **Emergency Voice Assistant** or **Start Voice Listening** in **Call Shield**. Strictly foreground-only; Kavach never stores, records, or uploads audio files. |
 
 **Explicitly NOT requested:** `READ_SMS`, `RECEIVE_SMS`, `READ_CALL_LOG`, `CALL_PHONE`, `READ_CONTACTS`, `READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE`, `QUERY_ALL_PACKAGES`.
 
@@ -187,7 +187,7 @@ No emulator or physical device is required to run the full test suite:
 ./gradlew :app:testDebugUnitTest --console=plain
 ```
 
-Covers deterministic scam detection (English, Hinglish, Devanagari), URL trust analysis (including `upi://pay` and non-false-positive domain checks), AI output validator guardrails, `PrivacyRedactor`, `IncidentReportBuilder`, `BankHelplineDirectory`, localization, and Compose UI flows (Message Checker → Scam DNA, Call Shield, Emergency Centre, Emergency Voice Assistant, Family Invitations, and Language Settings).
+Covers deterministic scam detection (English, Hinglish, Devanagari), URL trust analysis (including `upi://pay` and non-false-positive domain checks), `PanicPhraseDetector`, AI output validator guardrails, `PrivacyRedactor`, `IncidentReportBuilder`, `BankHelplineDirectory`, localization, and Compose UI flows (Message Checker → Scam DNA, Call Shield checklist & custom panic phrase, Emergency Centre, Emergency Voice Assistant, Family Invitations, and Language Settings).
 
 ### Firestore Security Rules Tests
 With the Firebase CLI installed, run the emulator-backed rules test suite defined in `firestore.test.js` (configured on port `8085` in `firebase.json`).

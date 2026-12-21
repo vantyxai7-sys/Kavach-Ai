@@ -17,7 +17,7 @@ This guide covers all practical requirements to take **Kavach — Family Scam Sh
   > • **Optional Gemini AI Plain-Language Explainer:** Request a calm, plain-language explanation powered by Gemini via Firebase AI Logic—always gated behind your explicit consent.
   > • **Screenshot Intelligence (On-Device OCR):** Pick a screenshot using Android's zero-permission Photo Picker and extract text locally with ML Kit OCR (Latin & Devanagari).
   > • **Digital Trust Scanner:** Inspect link domains, subdomains, shortened URLs, IP addresses, and HTTPS safely without opening the webpage.
-  > • **Manual Call Shield:** A calm 6-question checklist for suspicious calls. Kavach never records calls or monitors your microphone.
+  > • **Manual Call Shield & Voice Panic Phrase Detection:** A calm 6-question checklist for suspicious calls plus optional, foreground-only voice panic phrase detection (stops when you leave the screen; never records or saves audio).
   > • **Consent-Based Family Circle:** Invite family members with verified consent, control your own alert-sharing toggles, and protect loved ones without spying on private check histories.
   > • **Human Firewall Academy:** 12 offline lessons and quick quizzes covering UPI/OTP safety, fake KYC, digital arrest scams, APK risks, and safe family habits.
   > • **Emergency Response Centre & Emergency Voice Assistant:** Quick access to India's **1930** National Cyber Crime Helpline (with confirmation before opening the dialer), `cybercrime.gov.in`, a searchable offline directory of major Indian bank fraud helplines, and a calm **Emergency Voice Assistant** that creates an instant offline incident draft, evidence checklist, read-aloud guidance, and 1930 call script.
@@ -53,7 +53,7 @@ This guide covers all practical requirements to take **Kavach — Family Scam Sh
 | App Activity (privacy-safe scan metadata) | Optional (user-controlled toggle) | No | Activity history (risk category & indicator codes only; **no raw message text or screenshots stored**) |
 | User-submitted text for Gemini AI Explainer | Ephemeral (explicit per-request user consent) | Processed via Firebase AI Logic | Generates plain-language explanation on request; not persisted in Firestore |
 | Photos / Screenshots | **No** | No | Processed strictly on-device via Android Photo Picker + ML Kit OCR |
-| Audio / Voice Input (Optional) | **No** (processed transiently by device speech recognizer) | No | `RECORD_AUDIO` requested **only** when the user taps the mic inside Emergency Voice Assistant. No recordings are stored or uploaded by Kavach. |
+| Audio / Voice Input (Optional) | **No** (processed transiently by device speech recognizer) | No | `RECORD_AUDIO` requested **only** when the user taps the mic inside **Emergency Voice Assistant** or **Start Voice Listening** inside **Call Shield**. Strictly foreground-only; no recordings are stored or uploaded by Kavach. |
 | Contacts / Call Logs / SMS | **No** | No | App requests **zero** `READ_SMS`, `READ_CONTACTS`, `CALL_PHONE`, or broad storage permissions |
 
 - **Encryption in Transit:** Yes (HTTPS / TLS via Firebase SDKs).
@@ -68,7 +68,7 @@ This guide covers all practical requirements to take **Kavach — Family Scam Sh
 - **Permissions Audit:**
   - `INTERNET`, `ACCESS_NETWORK_STATE` (Normal)
   - `POST_NOTIFICATIONS` (Runtime prompt on Android 13+, optional)
-  - `RECORD_AUDIO` (Runtime prompt **only** when tapping the Emergency Voice mic button, optional with full typing fallback)
+  - `RECORD_AUDIO` (Runtime prompt **only** when tapping the Emergency Voice mic button or Call Shield Start Voice Listening button; foreground-only, optional with manual/typing fallback)
   - Zero restricted/high-risk Play permissions (`READ_SMS`, `RECEIVE_SMS`, `READ_CALL_LOG`, `CALL_PHONE`, `READ_MEDIA_IMAGES`, `QUERY_ALL_PACKAGES` are all **NOT** declared).
 - **Government Disclaimer:** Clearly state in Play listing and in-app that Kavach is an independent safety companion and is **not** affiliated with the Government of India, I4C, RBI, or any bank.
 - **Release Optimization:** R8 code shrinking (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) are enabled on the `release` build type with production ProGuard rules.

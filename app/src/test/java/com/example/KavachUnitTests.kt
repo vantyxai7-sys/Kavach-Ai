@@ -214,4 +214,40 @@ class KavachUnitTests {
         val helpline1930 = com.example.domain.usecase.BankHelplineDirectory.filter("1930")
         assertTrue(helpline1930.any { it.id == "cyber_1930" })
     }
+
+    @Test
+    fun panicPhraseDetector_matchesEnglishRegionalAndPunctuation() {
+        val enMatch = com.example.domain.usecase.PanicPhraseDetector.detect("Please, help me! Someone is asking for my OTP.")
+        assertEquals("help me", enMatch?.matchedPhrase)
+        assertFalse(enMatch?.isCustomPhrase ?: true)
+
+        val hinglishMatch = com.example.domain.usecase.PanicPhraseDetector.detect("Arre mujhe bachao yeh fake call hai")
+        assertEquals("mujhe bachao", hinglishMatch?.matchedPhrase)
+
+        val marathiMatch = com.example.domain.usecase.PanicPhraseDetector.detect("कृपया मदत करा आता")
+        assertEquals("मदत करा", marathiMatch?.matchedPhrase)
+    }
+
+    @Test
+    fun panicPhraseDetector_prioritizesCustomPhraseAndValidatesLength() {
+        val match = com.example.domain.usecase.PanicPhraseDetector.detect(
+            transcript = "Hold on I need to water the blue lotus right now",
+            customPhrasesRaw = "blue lotus, call later"
+        )
+        assertEquals("blue lotus", match?.matchedPhrase)
+        assertTrue(match?.isCustomPhrase ?: false)
+
+        val parsed = com.example.domain.usecase.PanicPhraseDetector.parseCustomPhrases("ab, Blue Lotus!, blue lotus, check later")
+        assertEquals(listOf("blue lotus", "check later"), parsed)
+
+        val invalidErr = com.example.domain.usecase.PanicPhraseDetector.validateCustomInput("hi")
+        assertTrue(!invalidErr.isNullOrBlank())
+
+        val validClear = com.example.domain.usecase.PanicPhraseDetector.validateCustomInput("   ")
+        assertEquals(null, validClear)
+
+        val benign = com.example.domain.usecase.PanicPhraseDetector.detect("Let us meet for tea around five PM")
+        assertEquals(null, benign)
+    }
 }
+
